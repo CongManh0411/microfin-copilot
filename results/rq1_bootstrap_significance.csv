@@ -1,6 +1,6 @@
 horizon,best_model,compared_against,MAE_reduction_VND,CI95_low_VND,CI95_high_VND,p_value_one_sided,significant_0.05,n_origin_blocks
-14,Ensemble (Ridge+XGB+LGBM),Prophet,242735.4,84671.1,421564.7,0.0,True,9
 14,Ensemble (Ridge+XGB+LGBM),Seasonal Naive,195513.2,135855.0,262490.9,0.0,True,9
+14,Ensemble (Ridge+XGB+LGBM),Prophet,98081.9,62348.9,133078.5,0.0,True,9
 14,Ensemble (Ridge+XGB+LGBM),Mean28,88523.6,41864.1,137656.1,0.0,True,9
 14,Ensemble (Ridge+XGB+LGBM),LSTM (PyTorch),65197.3,22677.1,114839.5,0.0,True,9
 14,Ensemble (Ridge+XGB+LGBM),Ridge,17542.8,2489.9,35189.6,0.0145,True,9

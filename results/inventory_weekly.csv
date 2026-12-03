@@ -36,7 +36,7 @@ week_id,policy,actual_demand,order_qty,order_cost_vnd,end_inv_vnd,fill_rate,rese
 1,LastWeek,919.0,830,9960000.0,864000.0,1.0,1,Tight_Budget_Stress
 2,LastWeek,862.0,1008,12096000.0,2616000.0,1.0,1,Tight_Budget_Stress
 3,LastWeek,803.0,805,9660000.0,2640000.0,1.0,1,Tight_Budget_Stress
-4,LastWeek,790.0,744,8928000.0,2088000.0,1.0,1,Tight_Budget_Stress
+4,LastWeek,790.0,744,8928000.0,2088000.0,1.0,0,Tight_Budget_Stress
 5,LastWeek,920.0,777,9324000.0,372000.0,1.0,1,Tight_Budget_Stress
 6,LastWeek,959.0,1050,12600000.0,1464000.0,1.0,1,Tight_Budget_Stress
 7,LastWeek,873.0,998,11976000.0,2964000.0,1.0,1,Tight_Budget_Stress
@@ -53,15 +53,15 @@ week_id,policy,actual_demand,order_qty,order_cost_vnd,end_inv_vnd,fill_rate,rese
 7,XGB,873.0,924,11088000.0,1584000.0,1.0,1,Tight_Budget_Stress
 8,XGB,866.0,837,10044000.0,1236000.0,1.0,1,Tight_Budget_Stress
 9,XGB,1040.0,940,11280000.0,36000.0,1.0,1,Tight_Budget_Stress
-10,XGB,397.0,604,7248000.0,2520000.0,1.0,1,Tight_Budget_Stress
-0,XGB + Reserve,830.0,291,3492000.0,0.0,0.591566265060241,0,Tight_Budget_Stress
-1,XGB + Reserve,919.0,477,5724000.0,0.0,0.5190424374319913,0,Tight_Budget_Stress
-2,XGB + Reserve,862.0,541,6492000.0,0.0,0.6276102088167054,0,Tight_Budget_Stress
-3,XGB + Reserve,803.0,541,6492000.0,0.0,0.6737235367372354,0,Tight_Budget_Stress
-4,XGB + Reserve,790.0,541,6492000.0,0.0,0.6848101265822785,0,Tight_Budget_Stress
-5,XGB + Reserve,920.0,541,6492000.0,0.0,0.5880434782608696,0,Tight_Budget_Stress
-6,XGB + Reserve,959.0,541,6492000.0,0.0,0.5641293013555787,0,Tight_Budget_Stress
-7,XGB + Reserve,873.0,541,6492000.0,0.0,0.6197021764032073,0,Tight_Budget_Stress
-8,XGB + Reserve,866.0,541,6492000.0,0.0,0.6247113163972287,0,Tight_Budget_Stress
-9,XGB + Reserve,1040.0,541,6492000.0,0.0,0.5201923076923077,0,Tight_Budget_Stress
-10,XGB + Reserve,397.0,541,6492000.0,1728000.0,1.0,0,Tight_Budget_Stress
+10,XGB,397.0,604,7248000.0,2520000.0,1.0,0,Tight_Budget_Stress
+0,XGB + Reserve,830.0,750,9000000.0,1440000.0,1.0,0,Tight_Budget_Stress
+1,XGB + Reserve,919.0,477,5724000.0,0.0,0.6496191512513602,0,Tight_Budget_Stress
+2,XGB + Reserve,862.0,750,9000000.0,0.0,0.8700696055684455,0,Tight_Budget_Stress
+3,XGB + Reserve,803.0,750,9000000.0,0.0,0.933997509339975,0,Tight_Budget_Stress
+4,XGB + Reserve,790.0,750,9000000.0,0.0,0.9493670886075949,0,Tight_Budget_Stress
+5,XGB + Reserve,920.0,750,9000000.0,0.0,0.8152173913043478,0,Tight_Budget_Stress
+6,XGB + Reserve,959.0,750,9000000.0,0.0,0.7820646506777894,0,Tight_Budget_Stress
+7,XGB + Reserve,873.0,750,9000000.0,0.0,0.8591065292096219,0,Tight_Budget_Stress
+8,XGB + Reserve,866.0,750,9000000.0,0.0,0.8660508083140878,0,Tight_Budget_Stress
+9,XGB + Reserve,1040.0,750,9000000.0,0.0,0.7211538461538461,0,Tight_Budget_Stress
+10,XGB + Reserve,397.0,607,7284000.0,2520000.0,1.0,0,Tight_Budget_Stress

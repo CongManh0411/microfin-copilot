@@ -1,14 +1,14 @@
 {
-  "version": "v4_full_with_prophet",
-  "generated_at": "2026-12-03T10:50:04.632120",
+  "version": "v5_tuned_all_metrics",
+  "generated_at": "2026-12-03T12:30:54.278681",
   "environment": "Kaggle",
   "device": "cpu",
   "seed": 42,
   "has_prophet": true,
   "public_datasets_connected": [
     "store_sales",
-    "online_retail",
     "coffee_shop",
+    "online_retail",
     "retail_inventory"
   ],
   "result_files": [
