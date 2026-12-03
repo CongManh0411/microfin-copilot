@@ -1,14 +1,15 @@
 {
-  "version": "v3_publication_grade",
-  "generated_at": "2026-12-03T07:31:52.526550",
+  "version": "v4_full_with_prophet",
+  "generated_at": "2026-12-03T10:50:04.632120",
   "environment": "Kaggle",
-  "device": "cuda",
+  "device": "cpu",
   "seed": 42,
+  "has_prophet": true,
   "public_datasets_connected": [
     "store_sales",
     "online_retail",
-    "retail_inventory",
-    "coffee_shop"
+    "coffee_shop",
+    "retail_inventory"
   ],
   "result_files": [
     "01_ledger.png",

@@ -1,7 +1,8 @@
 horizon,best_model,compared_against,MAE_reduction_VND,CI95_low_VND,CI95_high_VND,p_value_one_sided,significant_0.05,n_origin_blocks
-14,Ensemble (Ridge+XGB+LGBM),Seasonal Naive,195513.2,134848.1,264582.2,0.0,True,9
+14,Ensemble (Ridge+XGB+LGBM),Prophet,242735.4,84671.1,421564.7,0.0,True,9
+14,Ensemble (Ridge+XGB+LGBM),Seasonal Naive,195513.2,135855.0,262490.9,0.0,True,9
 14,Ensemble (Ridge+XGB+LGBM),Mean28,88523.6,41864.1,137656.1,0.0,True,9
-14,Ensemble (Ridge+XGB+LGBM),LSTM (PyTorch),65196.0,22675.8,114838.6,0.0,True,9
-14,Ensemble (Ridge+XGB+LGBM),Ridge,17542.8,1630.5,35523.4,0.015,True,9
-14,Ensemble (Ridge+XGB+LGBM),XGBoost,4248.3,-4397.3,14254.3,0.19,False,9
+14,Ensemble (Ridge+XGB+LGBM),LSTM (PyTorch),65197.3,22677.1,114839.5,0.0,True,9
+14,Ensemble (Ridge+XGB+LGBM),Ridge,17542.8,2489.9,35189.6,0.0145,True,9
+14,Ensemble (Ridge+XGB+LGBM),XGBoost,4248.3,-4662.4,14415.8,0.21,False,9
 14,Ensemble (Ridge+XGB+LGBM),LightGBM,1953.4,-7537.7,11852.8,0.3695,False,9
