@@ -22,9 +22,20 @@ INITIAL_CASH_BALANCE = 20_000_000.0
 
 
 def _get_conn() -> sqlite3.Connection:
-    if not DB_PATH.exists():
+    if (not DB_PATH.exists()) or (DB_PATH.stat().st_size < 4096):
         init_database(force_rebuild=False)
-    return sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15.0)
+    try:
+        cnt = conn.execute("SELECT COUNT(*) FROM Daily_Sales").fetchone()[0]
+        if cnt == 0:
+            conn.close()
+            init_database(force_rebuild=True)
+            conn = sqlite3.connect(DB_PATH, timeout=15.0)
+    except sqlite3.Error:
+        conn.close()
+        init_database(force_rebuild=True)
+        conn = sqlite3.connect(DB_PATH, timeout=15.0)
+    return conn
 
 
 def get_db_table_counts() -> dict[str, int]:

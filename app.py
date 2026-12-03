@@ -261,7 +261,9 @@ if page == "Tổng quan & Dự báo":
     head_l, head_r = st.columns([3, 1.4])
     with head_l:
         st.title("Tổng quan tài chính")
-        st.caption(f"Kỳ dữ liệu cập nhật đến {ledger['date'].max().strftime('%d/%m/%Y')}")
+        max_dt = ledger["date"].max() if len(ledger) else pd.NaT
+        dt_str = max_dt.strftime("%d/%m/%Y") if pd.notna(max_dt) else "Đang khởi tạo"
+        st.caption(f"Kỳ dữ liệu cập nhật đến {dt_str}")
     with head_r:
         period_choice = st.segmented_control(
             "Kỳ",
@@ -314,7 +316,7 @@ if page == "Tổng quan & Dự báo":
             ax.legend(frameon=False, fontsize=8.5, loc="lower left")
             fig.autofmt_xdate(rotation=0, ha="center")
             plt.tight_layout()
-            st.pyplot(fig, use_container_width=True)
+            st.pyplot(fig, width="stretch")
             plt.close(fig)
 
             if fc14["negative_cashflow_days"] > 0:
@@ -333,7 +335,7 @@ if page == "Tổng quan & Dự báo":
                 m_tbl["MAE"] = m_tbl["MAE"].map(lambda x: f"{x:,.0f} đ")
                 m_tbl["MAPE"] = m_tbl["MAPE"].map(lambda x: f"{x:.2f}%")
                 m_tbl["WAPE"] = m_tbl["WAPE"].map(lambda x: f"{x:.2f}%")
-                st.dataframe(m_tbl, use_container_width=True, hide_index=True)
+                st.dataframe(m_tbl, width="stretch", hide_index=True)
 
         with tab_hist:
             recent = ledger.tail(90)
@@ -346,7 +348,7 @@ if page == "Tổng quan & Dự báo":
             ax2.grid(axis="y", color="#f1f5f9", linewidth=1)
             ax2.legend(frameon=False, fontsize=8.5, loc="upper left")
             plt.tight_layout()
-            st.pyplot(fig2, use_container_width=True)
+            st.pyplot(fig2, width="stretch")
             plt.close(fig2)
 
     with col_side:
@@ -363,13 +365,13 @@ if page == "Tổng quan & Dự báo":
         for bar, pct in zip(bars, df_pb["revenue_share_pct"][::-1]):
             ax3.text(bar.get_width() + 1.5, bar.get_y() + bar.get_height() / 2, f"{pct:.1f}%", va="center", fontsize=9, fontweight="600", color="#1e293b")
         plt.tight_layout()
-        st.pyplot(fig3, use_container_width=True)
+        st.pyplot(fig3, width="stretch")
         plt.close(fig3)
 
         pb_show = df_pb[["label", "units", "revenue_vnd"]].copy()
         pb_show.columns = ["Nhóm món", "Số ly", "Doanh thu"]
         pb_show["Doanh thu"] = pb_show["Doanh thu"].map(lambda x: fmt_vnd(x, compact=True))
-        st.dataframe(pb_show, use_container_width=True, hide_index=True)
+        st.dataframe(pb_show, width="stretch", hide_index=True)
 
 
 # ==============================================================================
@@ -406,7 +408,7 @@ elif page == "Rủi ro & Nhập hàng":
             df_al["unit_cost_vnd"] = df_al["unit_cost_vnd"].map(lambda x: f"{x:,.0f} đ")
             df_al = df_al[["date", "receipt_id", "item", "unit_cost_vnd", "likely_cause", "robust_z_price", "robust_z_waste"]]
             df_al.columns = ["Ngày", "Mã phiếu", "Nguyên liệu", "Đơn giá nhập", "Nguyên nhân nghi ngờ", "Z giá", "Z hao hụt"]
-            st.dataframe(df_al, use_container_width=True, hide_index=True)
+            st.dataframe(df_al, width="stretch", hide_index=True)
         else:
             st.info("Không có phiếu nhập bất thường cho nguyên liệu đã chọn.")
 
@@ -446,7 +448,7 @@ elif page == "Rủi ro & Nhập hàng":
             ms_disp["total_spoilage_vnd"] = ms_disp["total_spoilage_vnd"].map(lambda x: f"{x:,.0f} đ")
             ms_disp["bottleneck_fill_rate_pct"] = ms_disp["bottleneck_fill_rate_pct"].map(lambda x: f"{x:.1f}%")
             ms_disp.columns = ["Kịch bản", "Chính sách", "Tồn kho TB", "Hủy sữa quá hạn", "Đáp ứng đơn", "Vi phạm quỹ"]
-            st.dataframe(ms_disp, use_container_width=True, hide_index=True)
+            st.dataframe(ms_disp, width="stretch", hide_index=True)
 
         with right_i:
             st.subheader("Tỷ lệ đáp ứng đơn theo ngân sách tuần")
@@ -464,7 +466,7 @@ elif page == "Rủi ro & Nhập hàng":
             ax_s.grid(axis="y", color="#f1f5f9", linewidth=1)
             ax_s.legend(frameon=False, fontsize=8)
             plt.tight_layout()
-            st.pyplot(fig_s, use_container_width=True)
+            st.pyplot(fig_s, width="stretch")
             plt.close(fig_s)
 
 
@@ -505,7 +507,7 @@ elif page == "Trợ lý tài chính":
     q_cols = st.columns(len(quick_qs))
     selected_q = None
     for idx, (label, full_q) in enumerate(quick_qs):
-        if q_cols[idx].button(label, use_container_width=True):
+        if q_cols[idx].button(label, width="stretch"):
             selected_q = full_q
 
     st.markdown("<div style='height:0.35rem'></div>", unsafe_allow_html=True)
@@ -582,15 +584,15 @@ else:
     with tab_in:
         uploaded = st.file_uploader("Chọn tệp CSV hoặc Excel (.xlsx, tối đa 10 MB)", type=["csv", "xlsx"])
         b1, b2, b3, _ = st.columns([1.3, 1.1, 1.1, 1.5])
-        run_sample = b1.button("Nạp thử 10 dòng mẫu (có lỗi & trùng)", use_container_width=True)
+        run_sample = b1.button("Nạp thử 10 dòng mẫu (có lỗi & trùng)", width="stretch")
         b2.download_button(
             "Tải tệp mẫu CSV",
             data=sample_df.to_csv(index=False).encode("utf-8-sig"),
             file_name="mau_thu_chi.csv",
             mime="text/csv",
-            use_container_width=True,
+            width="stretch",
         )
-        if b3.button("Khôi phục dữ liệu gốc", use_container_width=True):
+        if b3.button("Khôi phục dữ liệu gốc", width="stretch"):
             init_database(force_rebuild=True)
             st.success("Đã khôi phục CSDL về dữ liệu gốc 12 tháng.")
             st.rerun()
@@ -632,7 +634,7 @@ else:
                 elif stats["duplicates_dropped"] > 0 and (stats["inserted_sales"] + stats["inserted_expenses"]) == 0:
                     st.info("Tất cả giao dịch hợp lệ trong tệp đều đã tồn tại trong CSDL (đã chặn trùng lặp an toàn).")
 
-                st.dataframe(preview_df, use_container_width=True, hide_index=True)
+                st.dataframe(preview_df, width="stretch", hide_index=True)
             except Exception as e:
                 st.error(f"Không thể xử lý tệp: {e}")
 
@@ -652,4 +654,4 @@ else:
         finally:
             conn.close()
         st.caption(f"Bảng `{tbl_choice}` — tổng {db_counts[tbl_choice]:,} bản ghi (hiển thị 20 dòng mới nhất)")
-        st.dataframe(df_view, use_container_width=True, hide_index=True)
+        st.dataframe(df_view, width="stretch", hide_index=True)

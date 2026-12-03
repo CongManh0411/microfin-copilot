@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Tuple
 
 import pandas as pd
+
+_INIT_LOCK = threading.Lock()
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -119,89 +122,110 @@ def classify_transaction_group(description: str, amount: float = 0.0, raw_catego
 
 
 def init_database(force_rebuild: bool = False) -> dict[str, int]:
-    """Tạo CSDL quan hệ microfin.db gồm đúng 5 bảng và nạp dữ liệu từ data/ & results/."""
-    if force_rebuild and DB_PATH.exists():
-        DB_PATH.unlink()
+    """Tạo CSDL quan hệ microfin.db gồm đúng 5 bảng một cách nguyên tử (atomic) tránh lỗi race condition trên Cloud."""
+    with _INIT_LOCK:
+        need_build = force_rebuild or (not DB_PATH.exists()) or (DB_PATH.stat().st_size < 4096)
+        if not need_build:
+            conn_chk = sqlite3.connect(DB_PATH)
+            try:
+                cur_chk = conn_chk.cursor()
+                cur_chk.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='Daily_Sales'")
+                if cur_chk.fetchone() is None:
+                    need_build = True
+                else:
+                    cur_chk.execute("SELECT COUNT(*) FROM Daily_Sales")
+                    if cur_chk.fetchone()[0] == 0:
+                        need_build = True
+            except sqlite3.Error:
+                need_build = True
+            finally:
+                conn_chk.close()
 
-    conn = sqlite3.connect(DB_PATH)
-    try:
-        conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
-        cur = conn.cursor()
-        cur.execute("SELECT COUNT(*) FROM Daily_Sales")
-        already_loaded = cur.fetchone()[0] > 0
+        if need_build:
+            tmp_path = DB_PATH.with_suffix(".db.tmp")
+            if tmp_path.exists():
+                tmp_path.unlink()
+            conn = sqlite3.connect(tmp_path)
+            try:
+                conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
 
-        if not already_loaded:
-            sales_df = pd.read_csv(DATA_DIR / "sales_synthetic.csv")
-            sales_df[["date", "order_id", "product", "quantity", "unit_price_vnd", "revenue_vnd", "source"]].to_sql(
-                "Daily_Sales", conn, if_exists="append", index=False
-            )
-
-            exp_df = pd.read_csv(DATA_DIR / "expenses_synthetic.csv")
-            exp_df["flow_group"] = [
-                classify_transaction_group(str(r["item"]), -float(r["amount_vnd"]), str(r["category"]))[0]
-                for _, r in exp_df.iterrows()
-            ]
-            exp_cols = [
-                "date", "receipt_id", "category", "flow_group", "item", "quantity",
-                "unit_cost_vnd", "amount_vnd", "is_anomaly", "price_event", "waste_event", "source",
-            ]
-            exp_df[exp_cols].to_sql("Expense_Logs", conn, if_exists="append", index=False)
-
-            inv_items = pd.DataFrame([
-                {
-                    "item_code": "coffee_beans", "item_name": "Cà phê hạt rang xay", "unit": "kg",
-                    "bom_per_order": 0.018, "std_unit_cost_vnd": 243000.0,
-                    "shelf_life_days": 28, "is_perishable": 0, "current_stock": 2.7, "safety_stock_z": 1.28,
-                },
-                {
-                    "item_code": "milk", "item_name": "Sữa tươi thanh trùng", "unit": "lít",
-                    "bom_per_order": 0.100, "std_unit_cost_vnd": 35400.0,
-                    "shelf_life_days": 7, "is_perishable": 1, "current_stock": 15.0, "safety_stock_z": 0.65,
-                },
-                {
-                    "item_code": "cups", "item_name": "Ly nhựa & nắp đóng gói", "unit": "cái",
-                    "bom_per_order": 1.000, "std_unit_cost_vnd": 1817.0,
-                    "shelf_life_days": 365, "is_perishable": 0, "current_stock": 150.0, "safety_stock_z": 1.28,
-                },
-            ])
-            inv_items.to_sql("Inventory_Items", conn, if_exists="append", index=False)
-
-            fc_path = RESULTS_DIR / "forecast_predictions.csv"
-            if fc_path.exists():
-                fc_df = pd.read_csv(fc_path).rename(columns={"date": "forecast_date"})
-                fc_df[["horizon", "origin_date", "forecast_date", "model", "actual_net_cash", "pred_net_cash", "fixed_known"]].to_sql(
-                    "Cashflow_Forecasts", conn, if_exists="append", index=False
+                sales_df = pd.read_csv(DATA_DIR / "sales_synthetic.csv")
+                sales_df[["date", "order_id", "product", "quantity", "unit_price_vnd", "revenue_vnd", "source"]].to_sql(
+                    "Daily_Sales", conn, if_exists="append", index=False
                 )
 
-            anom_path = RESULTS_DIR / "anomaly_predictions.csv"
-            if anom_path.exists():
-                an_df = pd.read_csv(anom_path)
-                flag_col = BEST_ANOM_COL if BEST_ANOM_COL in an_df.columns else [c for c in an_df.columns if c.startswith("pred_")][-1]
-                alerts_df = pd.DataFrame({
-                    "date": an_df["date"],
-                    "receipt_id": an_df["receipt_id"],
-                    "item": an_df["item"],
-                    "unit_cost_vnd": an_df["unit_cost_vnd"],
-                    "rz_price": an_df["rz_price"],
-                    "rz_waste": an_df["rz_waste"],
-                    "is_anomaly_gt": an_df["is_anomaly"],
-                    "flagged_by_model": an_df[flag_col],
-                    "likely_cause": [
-                        "Đội giá nhập" if float(rp) >= float(rw) else "Hao hụt nguyên liệu"
-                        for rp, rw in zip(an_df["rz_price"], an_df["rz_waste"])
-                    ],
-                })
-                alerts_df.to_sql("Risk_Alerts", conn, if_exists="append", index=False)
+                exp_df = pd.read_csv(DATA_DIR / "expenses_synthetic.csv")
+                exp_df["flow_group"] = [
+                    classify_transaction_group(str(r["item"]), -float(r["amount_vnd"]), str(r["category"]))[0]
+                    for _, r in exp_df.iterrows()
+                ]
+                exp_cols = [
+                    "date", "receipt_id", "category", "flow_group", "item", "quantity",
+                    "unit_cost_vnd", "amount_vnd", "is_anomaly", "price_event", "waste_event", "source",
+                ]
+                exp_df[exp_cols].to_sql("Expense_Logs", conn, if_exists="append", index=False)
 
-            conn.commit()
+                inv_items = pd.DataFrame([
+                    {
+                        "item_code": "coffee_beans", "item_name": "Cà phê hạt rang xay", "unit": "kg",
+                        "bom_per_order": 0.018, "std_unit_cost_vnd": 243000.0,
+                        "shelf_life_days": 28, "is_perishable": 0, "current_stock": 2.7, "safety_stock_z": 1.28,
+                    },
+                    {
+                        "item_code": "milk", "item_name": "Sữa tươi thanh trùng", "unit": "lít",
+                        "bom_per_order": 0.100, "std_unit_cost_vnd": 35400.0,
+                        "shelf_life_days": 7, "is_perishable": 1, "current_stock": 15.0, "safety_stock_z": 0.65,
+                    },
+                    {
+                        "item_code": "cups", "item_name": "Ly nhựa & nắp đóng gói", "unit": "cái",
+                        "bom_per_order": 1.000, "std_unit_cost_vnd": 1817.0,
+                        "shelf_life_days": 365, "is_perishable": 0, "current_stock": 150.0, "safety_stock_z": 1.28,
+                    },
+                ])
+                inv_items.to_sql("Inventory_Items", conn, if_exists="append", index=False)
 
-        counts = {}
-        for tbl in sorted(ALLOWED_TABLES):
-            cur.execute(f"SELECT COUNT(*) FROM {tbl}")
-            counts[tbl] = int(cur.fetchone()[0])
-        return counts
-    finally:
-        conn.close()
+                fc_path = RESULTS_DIR / "forecast_predictions.csv"
+                if fc_path.exists():
+                    fc_df = pd.read_csv(fc_path).rename(columns={"date": "forecast_date"})
+                    fc_df[["horizon", "origin_date", "forecast_date", "model", "actual_net_cash", "pred_net_cash", "fixed_known"]].to_sql(
+                        "Cashflow_Forecasts", conn, if_exists="append", index=False
+                    )
+
+                anom_path = RESULTS_DIR / "anomaly_predictions.csv"
+                if anom_path.exists():
+                    an_df = pd.read_csv(anom_path)
+                    flag_col = BEST_ANOM_COL if BEST_ANOM_COL in an_df.columns else [c for c in an_df.columns if c.startswith("pred_")][-1]
+                    alerts_df = pd.DataFrame({
+                        "date": an_df["date"],
+                        "receipt_id": an_df["receipt_id"],
+                        "item": an_df["item"],
+                        "unit_cost_vnd": an_df["unit_cost_vnd"],
+                        "rz_price": an_df["rz_price"],
+                        "rz_waste": an_df["rz_waste"],
+                        "is_anomaly_gt": an_df["is_anomaly"],
+                        "flagged_by_model": an_df[flag_col],
+                        "likely_cause": [
+                            "Đội giá nhập" if float(rp) >= float(rw) else "Hao hụt nguyên liệu"
+                            for rp, rw in zip(an_df["rz_price"], an_df["rz_waste"])
+                        ],
+                    })
+                    alerts_df.to_sql("Risk_Alerts", conn, if_exists="append", index=False)
+
+                conn.commit()
+            finally:
+                conn.close()
+            tmp_path.replace(DB_PATH)
+
+        conn_cnt = sqlite3.connect(DB_PATH)
+        try:
+            cur = conn_cnt.cursor()
+            counts = {}
+            for tbl in sorted(ALLOWED_TABLES):
+                cur.execute(f"SELECT COUNT(*) FROM {tbl}")
+                counts[tbl] = int(cur.fetchone()[0])
+            return counts
+        finally:
+            conn_cnt.close()
 
 
 def ingest_uploaded_transactions(df_raw: pd.DataFrame, auto_retrain: bool = True) -> Tuple[pd.DataFrame, dict[str, Any]]:
