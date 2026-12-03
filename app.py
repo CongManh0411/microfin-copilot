@@ -48,7 +48,7 @@ st.markdown(
         background-color: #f8fafc;
     }
     .block-container {
-        padding-top: 1.75rem;
+        padding-top: 3.5rem;
         padding-bottom: 2.5rem;
         max-width: 1220px;
     }
@@ -59,9 +59,10 @@ st.markdown(
     section[data-testid="stSidebar"] .block-container {
         padding-top: 1.5rem;
     }
-    /* Ẩn menu thừa của Streamlit cho gọn */
+    /* Ẩn menu thừa và icon link cạnh tiêu đề cho gọn */
     #MainMenu { visibility: hidden; }
     footer { visibility: hidden; }
+    [data-testid="stHeaderActionElements"] { display: none !important; }
 
     /* Tiêu đề gọn */
     h1 {
@@ -258,7 +259,7 @@ with st.sidebar:
 # 1. TỔNG QUAN & DỰ BÁO DÒNG TIỀN
 # ==============================================================================
 if page == "Tổng quan & Dự báo":
-    head_l, head_r = st.columns([3, 1.4])
+    head_l, head_r = st.columns([2.6, 1.6], vertical_alignment="bottom")
     with head_l:
         st.title("Tổng quan tài chính")
         max_dt = ledger["date"].max() if len(ledger) else pd.NaT
