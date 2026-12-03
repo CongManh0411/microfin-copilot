@@ -1,0 +1,6 @@
+price_shock_pct,Baseline_Z10_Recall_pct,Improved_RobustZ60_Recall_pct
++5%,2.58,5.67
++8%,9.79,25.77
++12%,23.2,63.4
++16%,40.21,87.63
++20%,53.09,98.45

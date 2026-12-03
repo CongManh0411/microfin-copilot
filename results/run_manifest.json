@@ -1,0 +1,40 @@
+{
+  "version": "v3_publication_grade",
+  "generated_at": "2026-12-03T07:31:52.526550",
+  "environment": "Kaggle",
+  "device": "cuda",
+  "seed": 42,
+  "public_datasets_connected": [
+    "store_sales",
+    "online_retail",
+    "retail_inventory",
+    "coffee_shop"
+  ],
+  "result_files": [
+    "01_ledger.png",
+    "02_forecast.png",
+    "03_anomaly_pr.png",
+    "04_05_inventory_summary.png",
+    "anomaly_metrics.csv",
+    "anomaly_predictions.csv",
+    "forecast_metrics.csv",
+    "forecast_predictions.csv",
+    "grounded_payload.json",
+    "inventory_metrics.csv",
+    "inventory_multisku_metrics.csv",
+    "inventory_sensitivity.csv",
+    "inventory_weekly.csv",
+    "public_metrics.csv",
+    "public_multistore_detail.csv",
+    "public_multistore_summary.csv",
+    "public_predictions_coffee_shop.csv",
+    "public_predictions_online_retail.csv",
+    "public_predictions_retail_inventory.csv",
+    "public_predictions_store_sales.csv",
+    "rq1_ablation.csv",
+    "rq1_bootstrap_significance.csv",
+    "rq1_multiseed.csv",
+    "rq2_sensitivity.csv",
+    "rq4_grounded_qa_eval.csv"
+  ]
+}

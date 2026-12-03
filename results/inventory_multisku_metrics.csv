@@ -1,0 +1,7 @@
+scenario,policy,avg_inv_vnd,total_spoilage_vnd,bottleneck_fill_rate_pct,reserve_violations
+Normal_Budget (45M),LastWeek,1580856.0,4169342.0,99.89,0
+Normal_Budget (45M),XGB_Proportional_Cut,1078245.0,779088.0,100.0,0
+Normal_Budget (45M),Proposed_BOM_Perishable,870438.0,252307.0,99.33,0
+Tight_Budget (30M),LastWeek,1580856.0,4169342.0,99.89,11
+Tight_Budget (30M),XGB_Proportional_Cut,217616.0,532558.0,90.2,0
+Tight_Budget (30M),Proposed_BOM_Perishable,220160.0,252307.0,86.41,0

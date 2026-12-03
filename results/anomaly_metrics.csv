@@ -1,0 +1,5 @@
+model,val_threshold,Precision,Recall,F1,ROC_AUC,PR_AUC,TP,FP,FN,TN
+Baseline: Rolling Z-10,3.6135,0.9286,0.52,0.6667,0.9169,0.7736,13,1,12,193
+Baseline: Isolation Forest,0.0494,0.8333,0.4,0.5405,0.8606,0.6494,10,2,15,192
+Improved: Robust IsoForest (MAD-60),0.0114,0.95,0.76,0.8444,0.9577,0.9149,19,1,6,193
+"Improved: Robust Rolling Z (MAD-60, F1.5)",2.6985,0.92,0.92,0.92,0.9674,0.9498,23,2,2,192

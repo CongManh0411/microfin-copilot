@@ -1,0 +1,11 @@
+question,tool_value,ground_truth,exact_match
+Doanh thu 7 ngày gần nhất,35828000.0,35828000.0,True
+Dòng tiền thuần 7 ngày gần nhất,-5529796.0,-5529796.0,True
+Doanh thu 30 ngày gần nhất,135610000.0,135610000.0,True
+Chi nhập hàng 30 ngày gần nhất,40741534.0,40741534.0,True
+Chi cố định 30 ngày gần nhất,30500000.0,30500000.0,True
+Số dư tiền mặt hiện tại,814798905.0,814798905.0,True
+Số phiếu bị cảnh báo rủi ro (Test),25.0,25.0,True
+Dự báo dòng tiền thuần 14 ngày (Ensemble),9037722.0,9037722.0,True
+% giảm tồn kho (XGB + Reserve),41.23,41.23,True
+Chi phí hủy sữa quá hạn (Proposed Multi-SKU),252307.0,252307.0,True

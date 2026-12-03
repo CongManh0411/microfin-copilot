@@ -1,0 +1,85 @@
+{
+  "as_of_date": "2025-12-31",
+  "period_7d": {
+    "days": 7,
+    "revenue_vnd": 35828000.0,
+    "purchase_vnd": 10376376.0,
+    "fixed_vnd": 30500000.0,
+    "net_cash_vnd": -5529796.0,
+    "purchase_to_revenue_pct": 28.96,
+    "ending_cash_balance_vnd": 814798905.0
+  },
+  "period_30d": {
+    "days": 30,
+    "revenue_vnd": 135610000.0,
+    "purchase_vnd": 40741534.0,
+    "fixed_vnd": 30500000.0,
+    "net_cash_vnd": 62614493.0,
+    "purchase_to_revenue_pct": 30.04,
+    "ending_cash_balance_vnd": 814798905.0
+  },
+  "forecast_14d": {
+    "horizon_days": 14,
+    "origin_date": "2025-12-14",
+    "projected_net_cash_vnd": 9037722.0,
+    "min_daily_net_cash_vnd": -19827131.0
+  },
+  "forecast_30d": {
+    "horizon_days": 30,
+    "origin_date": "2025-11-30",
+    "projected_net_cash_vnd": 56797220.0,
+    "min_daily_net_cash_vnd": -19751241.0
+  },
+  "cost_risk_alerts": {
+    "total_flagged_in_test": 25,
+    "alerts": [
+      {
+        "date": "2025-12-14",
+        "receipt_id": "E1140",
+        "item": "cups",
+        "unit_cost_vnd": 1851.0,
+        "robust_z_price": -0.04,
+        "robust_z_waste": 3.01
+      },
+      {
+        "date": "2025-12-15",
+        "receipt_id": "E1144",
+        "item": "milk",
+        "unit_cost_vnd": 35896.0,
+        "robust_z_price": 0.05,
+        "robust_z_waste": 3.47
+      },
+      {
+        "date": "2025-12-22",
+        "receipt_id": "E1165",
+        "item": "coffee_beans",
+        "unit_cost_vnd": 255218.0,
+        "robust_z_price": 0.82,
+        "robust_z_waste": 2.81
+      },
+      {
+        "date": "2025-12-23",
+        "receipt_id": "E1169",
+        "item": "cups",
+        "unit_cost_vnd": 1834.0,
+        "robust_z_price": -0.33,
+        "robust_z_waste": 3.29
+      },
+      {
+        "date": "2025-12-25",
+        "receipt_id": "E1177",
+        "item": "coffee_beans",
+        "unit_cost_vnd": 273321.0,
+        "robust_z_price": 2.71,
+        "robust_z_waste": -0.57
+      }
+    ]
+  },
+  "inventory_recommendation": {
+    "normal_inv_reduction_pct": 41.23,
+    "normal_fill_rate_pct": 100.0,
+    "tight_reserve_violations": 0,
+    "multisku_spoilage_vnd": 252307.0
+  },
+  "rq4_arithmetic_accuracy_pct": 100.0
+}
