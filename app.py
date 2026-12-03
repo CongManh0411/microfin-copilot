@@ -59,12 +59,13 @@ st.markdown(
     section[data-testid="stSidebar"] .block-container {
         padding-top: 1.5rem;
     }
-    /* Ẩn thanh công cụ thừa của Streamlit Cloud (vẫn giữ nút mở sidebar trên điện thoại) */
+    /* Chỉ ẩn đúng cụm nút Share/GitHub/Deploy, giữ nguyên nút mở menu sidebar trên điện thoại */
     #MainMenu { visibility: hidden; }
     footer { visibility: hidden; }
-    [data-testid="stToolbar"] { display: none !important; }
+    [data-testid="stToolbarActions"] { display: none !important; }
+    [data-testid="stAppDeployButton"] { display: none !important; }
     [data-testid="stDecoration"] { display: none !important; }
-    header[data-testid="stHeader"] { background: transparent !important; height: 2.2rem !important; }
+    header[data-testid="stHeader"] { background: transparent !important; }
     [data-testid="stHeaderActionElements"] { display: none !important; }
 
     /* Tiêu đề gọn */
