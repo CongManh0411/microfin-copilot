@@ -48,7 +48,7 @@ st.markdown(
         background-color: #f8fafc;
     }
     .block-container {
-        padding-top: 3.5rem;
+        padding-top: 2.0rem;
         padding-bottom: 2.5rem;
         max-width: 1220px;
     }
@@ -59,9 +59,12 @@ st.markdown(
     section[data-testid="stSidebar"] .block-container {
         padding-top: 1.5rem;
     }
-    /* Ẩn menu thừa và icon link cạnh tiêu đề cho gọn */
+    /* Ẩn thanh công cụ thừa của Streamlit Cloud (vẫn giữ nút mở sidebar trên điện thoại) */
     #MainMenu { visibility: hidden; }
     footer { visibility: hidden; }
+    [data-testid="stToolbar"] { display: none !important; }
+    [data-testid="stDecoration"] { display: none !important; }
+    header[data-testid="stHeader"] { background: transparent !important; height: 2.2rem !important; }
     [data-testid="stHeaderActionElements"] { display: none !important; }
 
     /* Tiêu đề gọn */
