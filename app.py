@@ -296,10 +296,12 @@ if page == "Tổng quan & Dự báo":
             sub_org = sub_h[sub_h["origin_date"] == last_org]
 
             fig, ax = plt.subplots(figsize=(7.6, 3.3))
-            act = sub_org[sub_org["model"] == BEST_MODEL_NAME]
             ens = sub_org[sub_org["model"] == BEST_MODEL_NAME]
-            ax.plot(act["date"], act["actual_net_cash"] / 1e6, color="#0f172a", marker="o", markersize=3.5, linewidth=1.8, label="Thực tế")
-            ax.plot(ens["date"], ens["pred_net_cash"] / 1e6, color="#0f766e", linestyle="--", linewidth=2.0, label="Dự báo (Ensemble)")
+            max_hist_date = ledger["date"].max()
+            # Chỉ vẽ đường Thực tế khi khung dự báo nằm trong quá khứ kiểm thử (chưa vượt ngày hiện tại)
+            if len(ens) and ens["date"].max() <= max_hist_date:
+                ax.plot(ens["date"], ens["actual_net_cash"] / 1e6, color="#0f172a", marker="o", markersize=3.5, linewidth=1.8, label="Thực tế")
+            ax.plot(ens["date"], ens["pred_net_cash"] / 1e6, color="#0f766e", linestyle="--", marker="o" if (len(ens) and ens["date"].max() > max_hist_date) else None, markersize=3.2, linewidth=2.0, label="Dự báo (Ensemble)")
 
             m28 = sub_org[sub_org["model"] == "Mean28"]
             if len(m28):
@@ -565,7 +567,7 @@ else:
         {"date": "2026-01-01", "description": "Bán cà phê sữa đá POS ca sáng", "quantity": 45, "amount_vnd": 1440000},
         {"date": "2026-01-01", "description": "Bán trà sữa trân châu ca chiều", "quantity": 32, "amount_vnd": 1248000},
         {"date": "2026-01-01", "description": "Nhập cà phê hạt rang xay 3kg", "quantity": 3, "amount_vnd": 735000},
-        {"date": "2026-01-01", "description": "Nhập sữa tươi thanh trùng 15 lít", "quantity": 15, "amount_vnd": 540000},
+        {"date": "2026-01-01", "description": "Nhập sữa tươi thanh trùng 15 lít", "quantity": 15, "amount_vnd": 675000},
         {"date": "2026-01-01", "description": "Mua ly nhựa nắp cầu 200 cái", "quantity": 200, "amount_vnd": 370000},
         {"date": "2026-01-01", "description": "Thanh toán tiền điện nước tháng 12", "quantity": 1, "amount_vnd": 4500000},
         {"date": "2026-01-01", "description": "Trả tiền thuê mặt bằng quán", "quantity": 1, "amount_vnd": 18000000},
@@ -598,9 +600,24 @@ else:
 
         if df_to_ingest is not None:
             try:
-                preview_df, stats = ingest_uploaded_transactions(df_to_ingest)
+                preview_df, stats = ingest_uploaded_transactions(df_to_ingest, auto_retrain=True)
+                ap = stats.get("auto_pipeline", {})
+                alert_note = (
+                    f"Phát hiện **{ap.get('new_risk_alerts_flagged', 0)} cảnh báo rủi ro mới**."
+                    if ap.get("new_risk_alerts_flagged", 0) > 0
+                    else "Không phát hiện bất thường chi phí mới."
+                )
+                if ap.get("retrained"):
+                    retrain_note = (
+                        f"Đã tự động huấn luyện lại mô hình ({ap.get('reason')}, "
+                        f"Val MAPE = {ap.get('val_mape_pct')}%)."
+                    )
+                else:
+                    retrain_note = f"Không cần huấn luyện lại: {ap.get('reason')}."
+
                 st.success(
-                    f"Đã phân loại và lưu vào CSDL: +{stats['inserted_sales']} dòng bán hàng, +{stats['inserted_expenses']} dòng chi phí."
+                    f"Đã nạp +{stats['inserted_sales']} bán hàng, +{stats['inserted_expenses']} chi phí "
+                    f"({ap.get('elapsed_seconds', 0)} giây). {alert_note} {retrain_note}"
                 )
                 st.dataframe(preview_df, use_container_width=True, hide_index=True)
             except Exception as e:

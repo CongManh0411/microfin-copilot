@@ -145,8 +145,8 @@ def init_database(force_rebuild: bool = False) -> dict[str, int]:
         conn.close()
 
 
-def ingest_uploaded_transactions(df_raw: pd.DataFrame) -> Tuple[pd.DataFrame, dict[str, int]]:
-    """Tầng 1 – Tự động phân loại 4 nhóm từ file upload (CSV/Excel) và nạp vào bảng Daily_Sales / Expense_Logs."""
+def ingest_uploaded_transactions(df_raw: pd.DataFrame, auto_retrain: bool = True) -> Tuple[pd.DataFrame, dict]:
+    """Tầng 1 – Tự động phân loại 4 nhóm từ file upload (CSV/Excel), nạp vào CSDL và TỰ ĐỘNG chạy lại Tầng 2 + Tầng 3."""
     df = df_raw.copy()
     df.columns = [c.strip().lower().replace(" ", "_") for c in df.columns]
 
@@ -204,7 +204,11 @@ def ingest_uploaded_transactions(df_raw: pd.DataFrame) -> Tuple[pd.DataFrame, di
     preview = df[[date_col, desc_col, "qty_clean", "amount_clean", "flow_group"]].rename(
         columns={date_col: "Ngày", desc_col: "Nội dung / Mặt hàng", "qty_clean": "Số lượng", "amount_clean": "Số tiền (VND)", "flow_group": "Phân loại tự động (Tầng 1)"}
     )
-    return preview, {"inserted_sales": inserted_sales, "inserted_expenses": inserted_exp}
+    stats = {"inserted_sales": inserted_sales, "inserted_expenses": inserted_exp}
+    if auto_retrain and (inserted_sales + inserted_exp) > 0:
+        from auto_pipeline import run_auto_retrain_and_scan
+        stats["auto_pipeline"] = run_auto_retrain_and_scan(DB_PATH)
+    return preview, stats
 
 
 if __name__ == "__main__":

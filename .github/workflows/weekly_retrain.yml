@@ -1,0 +1,22 @@
+name: Weekly Scheduled Model Retrain
+
+on:
+  schedule:
+    # Chạy tự động lúc 02:00 sáng Chủ nhật hằng tuần (giờ Việt Nam UTC+7 = 19:00 UTC Thứ 7)
+    - cron: "0 19 * * 6"
+  workflow_dispatch:
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Initialize DB and run scheduled retrain with Validation Guardrail
+        run: |
+          python init_db.py
+          python auto_pipeline.py --force
