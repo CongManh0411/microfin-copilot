@@ -255,12 +255,21 @@ def run_auto_retrain_and_scan(db_path: Path = DB_PATH, force_retrain: bool = Fal
             )
             val_pred_op = _recursive_predict(val_hist, pd.DatetimeIndex(val_fut["date"]), [m_r, m_h], "op_cash_ex_fixed")
             val_pred_net = val_pred_op - val_fut["fixed"].values
+            # Baseline Champion (Mean28) trên cùng khung validation 14 ngày để so sánh Champion vs. Challenger
+            base_m28_op = np.full(len(val_fut), float(val_hist["op_cash_ex_fixed"].tail(28).mean()))
+            base_m28_net = base_m28_op - val_fut["fixed"].values
             mask = np.abs(val_fut["net_cash"].values) >= 100_000.0
-            val_mape_check = float(
-                np.mean(np.abs((val_fut["net_cash"].values[mask] - val_pred_net[mask]) / val_fut["net_cash"].values[mask])) * 100.0
-            ) if mask.sum() > 0 else 0.0
+            if mask.sum() > 0:
+                val_mape_check = float(
+                    np.mean(np.abs((val_fut["net_cash"].values[mask] - val_pred_net[mask]) / val_fut["net_cash"].values[mask])) * 100.0
+                )
+                base_mape_check = float(
+                    np.mean(np.abs((val_fut["net_cash"].values[mask] - base_m28_net[mask]) / val_fut["net_cash"].values[mask])) * 100.0
+                )
+            else:
+                val_mape_check, base_mape_check = 0.0, 0.0
 
-            if val_mape_check <= MAX_ACCEPTABLE_VAL_MAPE:
+            if val_mape_check <= MAX_ACCEPTABLE_VAL_MAPE and val_mape_check <= (base_mape_check + 2.0):
                 # Đạt chốt kiểm định -> Huấn luyện trên toàn bộ dữ liệu đến ngày mới nhất và cập nhật CSDL
                 feat_all = _make_features(daily, "op_cash_ex_fixed").dropna().reset_index(drop=True)
                 X_tr, y_tr = feat_all[FEATURE_COLS], feat_all["op_cash_ex_fixed"]
@@ -286,7 +295,10 @@ def run_auto_retrain_and_scan(db_path: Path = DB_PATH, force_retrain: bool = Fal
                         )
                 retrained_applied = True
             else:
-                trigger_reason = f"Từ chối cập nhật mô hình mới vì Val MAPE quá cao ({val_mape_check:.1f}% > {MAX_ACCEPTABLE_VAL_MAPE:.0f}%)"
+                trigger_reason = (
+                    f"Từ chối cập nhật mô hình mới (Challenger MAPE={val_mape_check:.1f}% "
+                    f"so với Baseline={base_mape_check:.1f}%, ngưỡng tối đa {MAX_ACCEPTABLE_VAL_MAPE:.0f}%)"
+                )
 
         conn.commit()
         elapsed = round(time.time() - t0, 2)

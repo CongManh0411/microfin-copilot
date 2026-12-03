@@ -26,7 +26,7 @@ from copilot_tools import (
     get_product_breakdown,
     offline_grounded_reply,
 )
-from init_db import DB_PATH, ingest_uploaded_transactions, init_database
+from init_db import ALLOWED_TABLES, DB_PATH, ingest_uploaded_transactions, init_database
 
 st.set_page_config(
     page_title="MicroFin — Quản trị Dòng tiền Hộ kinh doanh",
@@ -482,9 +482,10 @@ elif page == "Trợ lý tài chính":
 
     SYSTEM_INSTRUCTION = (
         "Bạn là trợ lý tài chính dành cho chủ quán cà phê tại Việt Nam. "
-        "QUY TẮC BẮT BUỘC: Luôn gọi các công cụ (tools) Python được cung cấp để lấy số liệu thực tế từ CSDL SQL trước khi trả lời. "
-        "Tuyệt đối không tự tính nhẩm hay ước đoán số liệu. Trả lời tự nhiên, gọn gàng, không dùng emoji, "
-        "nêu rõ con số cụ thể và kết thúc bằng 1 gợi ý hành động thiết thực."
+        "QUY TẮC BẮT BUỘC: "
+        "(1) Chỉ hoạt động ở chế độ CHỈ-ĐỌC (Read-Only) qua 6 công cụ Python được cung cấp — tuyệt đối từ chối mọi yêu cầu xóa, sửa CSDL, xuất khóa API hoặc câu hỏi ngoài phạm vi tài chính cửa hàng; "
+        "(2) Luôn gọi công cụ để lấy số liệu thực tế từ CSDL SQL trước khi trả lời, tuyệt đối không tự tính nhẩm hay ước đoán; "
+        "(3) Trả lời tự nhiên, gọn gàng, không dùng emoji, nêu rõ con số cụ thể và kết thúc bằng 1 gợi ý hành động thiết thực."
     )
 
     if "messages" not in st.session_state:
@@ -564,22 +565,24 @@ else:
     st.caption("Tải lên tệp bán hàng/chi tiêu để phân loại tự động 4 nhóm và lưu vào CSDL SQLite (5 bảng).")
 
     sample_df = pd.DataFrame([
-        {"date": "2026-01-01", "description": "Bán cà phê sữa đá POS ca sáng", "quantity": 45, "amount_vnd": 1440000},
-        {"date": "2026-01-01", "description": "Bán trà sữa trân châu ca chiều", "quantity": 32, "amount_vnd": 1248000},
-        {"date": "2026-01-01", "description": "Nhập cà phê hạt rang xay 3kg", "quantity": 3, "amount_vnd": 735000},
-        {"date": "2026-01-01", "description": "Nhập sữa tươi thanh trùng 15 lít", "quantity": 15, "amount_vnd": 675000},
+        {"date": "01/01/2026", "description": "Bán cà phê sữa đá POS ca sáng", "quantity": 45, "amount_vnd": "1.440.000 đ"},
+        {"date": "01/01/2026", "description": "Bán trà sữa trân châu ca chiều", "quantity": 32, "amount_vnd": "1,248 triệu"},
+        {"date": "2026-01-01", "description": "Nhập cà phê hạt rang xay 3kg", "quantity": 3, "amount_vnd": "735k"},
+        {"date": "2026-01-01", "description": "Nhập sữa tươi thanh trùng 15 lít", "quantity": 15, "amount_vnd": "675k"},
         {"date": "2026-01-01", "description": "Mua ly nhựa nắp cầu 200 cái", "quantity": 200, "amount_vnd": 370000},
         {"date": "2026-01-01", "description": "Thanh toán tiền điện nước tháng 12", "quantity": 1, "amount_vnd": 4500000},
         {"date": "2026-01-01", "description": "Trả tiền thuê mặt bằng quán", "quantity": 1, "amount_vnd": 18000000},
-        {"date": "2026-01-01", "description": "Mua nước lau sàn và sửa bóng đèn quầy", "quantity": 1, "amount_vnd": 260000},
+        {"date": "2026-01-01", "description": "Mua nước lau sàn và sửa bóng đèn quầy", "quantity": 1, "amount_vnd": "260k"},
+        {"date": "2026-01-01", "description": "Nhập sữa tươi thanh trùng 15 lít", "quantity": 15, "amount_vnd": "675k"},
+        {"date": "2099-99-99", "description": "N/A", "quantity": -1, "amount_vnd": "ERROR"},
     ])
 
     tab_in, tab_db = st.tabs(["Nhập tệp thu – chi", "Cơ sở dữ liệu (5 bảng)"])
 
     with tab_in:
-        uploaded = st.file_uploader("Chọn tệp CSV hoặc Excel (.xlsx)", type=["csv", "xlsx"])
-        b1, b2, b3, _ = st.columns([1.2, 1.1, 1.1, 1.6])
-        run_sample = b1.button("Nạp thử 8 giao dịch mẫu", use_container_width=True)
+        uploaded = st.file_uploader("Chọn tệp CSV hoặc Excel (.xlsx, tối đa 10 MB)", type=["csv", "xlsx"])
+        b1, b2, b3, _ = st.columns([1.3, 1.1, 1.1, 1.5])
+        run_sample = b1.button("Nạp thử 10 dòng mẫu (có lỗi & trùng)", use_container_width=True)
         b2.download_button(
             "Tải tệp mẫu CSV",
             data=sample_df.to_csv(index=False).encode("utf-8-sig"),
@@ -594,31 +597,41 @@ else:
 
         df_to_ingest = None
         if uploaded is not None:
-            df_to_ingest = pd.read_csv(uploaded) if uploaded.name.lower().endswith(".csv") else pd.read_excel(uploaded)
+            if uploaded.size > 10 * 1024 * 1024:
+                st.error("Tệp vượt quá giới hạn an toàn 10 MB. Vui lòng chia nhỏ tệp trước khi tải lên.")
+            else:
+                df_to_ingest = pd.read_csv(uploaded) if uploaded.name.lower().endswith(".csv") else pd.read_excel(uploaded)
         elif run_sample:
             df_to_ingest = sample_df
 
         if df_to_ingest is not None:
             try:
                 preview_df, stats = ingest_uploaded_transactions(df_to_ingest, auto_retrain=True)
-                ap = stats.get("auto_pipeline", {})
-                alert_note = (
-                    f"Phát hiện **{ap.get('new_risk_alerts_flagged', 0)} cảnh báo rủi ro mới**."
-                    if ap.get("new_risk_alerts_flagged", 0) > 0
-                    else "Không phát hiện bất thường chi phí mới."
-                )
-                if ap.get("retrained"):
-                    retrain_note = (
-                        f"Đã tự động huấn luyện lại mô hình ({ap.get('reason')}, "
-                        f"Val MAPE = {ap.get('val_mape_pct')}%)."
-                    )
-                else:
-                    retrain_note = f"Không cần huấn luyện lại: {ap.get('reason')}."
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("Tổng dòng đọc", f"{stats['total_raw']} dòng")
+                m2.metric("Loại dòng rác / lỗi", f"{stats['invalid_dropped']} dòng")
+                m3.metric("Bỏ dòng trùng lặp", f"{stats['duplicates_dropped']} dòng")
+                m4.metric("Nạp sạch vào SQL", f"{stats['inserted_sales'] + stats['inserted_expenses']} dòng")
 
-                st.success(
-                    f"Đã nạp +{stats['inserted_sales']} bán hàng, +{stats['inserted_expenses']} chi phí "
-                    f"({ap.get('elapsed_seconds', 0)} giây). {alert_note} {retrain_note}"
-                )
+                for tw in stats.get("typo_warnings", []):
+                    st.warning(f"Cảnh báo giá trị bất thường (nghi gõ thừa số 0): {tw}")
+
+                ap = stats.get("auto_pipeline")
+                if ap:
+                    alert_note = (
+                        f"Phát hiện **{ap.get('new_risk_alerts_flagged', 0)} cảnh báo rủi ro mới**."
+                        if ap.get("new_risk_alerts_flagged", 0) > 0
+                        else "Không phát hiện bất thường chi phí mới."
+                    )
+                    retrain_note = (
+                        f"Đã tự động huấn luyện lại ({ap.get('reason')}, Val MAPE = {ap.get('val_mape_pct')}%)."
+                        if ap.get("retrained")
+                        else f"Không cần huấn luyện lại: {ap.get('reason')}."
+                    )
+                    st.success(f"Hoàn tất trong {ap.get('elapsed_seconds', 0)} giây. {alert_note} {retrain_note}")
+                elif stats["duplicates_dropped"] > 0 and (stats["inserted_sales"] + stats["inserted_expenses"]) == 0:
+                    st.info("Tất cả giao dịch hợp lệ trong tệp đều đã tồn tại trong CSDL (đã chặn trùng lặp an toàn).")
+
                 st.dataframe(preview_df, use_container_width=True, hide_index=True)
             except Exception as e:
                 st.error(f"Không thể xử lý tệp: {e}")
@@ -630,7 +643,7 @@ else:
             default="Inventory_Items",
             label_visibility="collapsed",
         )
-        if tbl_choice is None:
+        if tbl_choice not in ALLOWED_TABLES:
             tbl_choice = "Inventory_Items"
 
         conn = sqlite3.connect(DB_PATH)

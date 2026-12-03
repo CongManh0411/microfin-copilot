@@ -1,4 +1,4 @@
-"""Khởi tạo CSDL quan hệ 5 bảng (microfin.db) & Bộ phân loại Tầng 1 (Daily Ledger Ingestion).
+"""Khởi tạo CSDL quan hệ 5 bảng (microfin.db) & Bộ Làm sạch + Phân loại Tầng 1 hoàn chỉnh.
 
 Chạy độc lập:
     python d:\\NCKH\\init_db.py
@@ -6,9 +6,11 @@ Chạy độc lập:
 
 from __future__ import annotations
 
+import re
 import sqlite3
+from datetime import datetime
 from pathlib import Path
-from typing import Tuple
+from typing import Any, Tuple
 
 import pandas as pd
 
@@ -19,36 +21,100 @@ SCHEMA_PATH = BASE_DIR / "schema.sql"
 DB_PATH = BASE_DIR / "microfin.db"
 
 BEST_ANOM_COL = "pred_Improved: Robust Rolling Z (MAD-60, F1.5)"
+ALLOWED_TABLES = frozenset({"Daily_Sales", "Expense_Logs", "Inventory_Items", "Cashflow_Forecasts", "Risk_Alerts"})
+INVALID_TEXT_TOKENS = {"", "nan", "none", "null", "n/a", "na", "unknown", "error", "-"}
+SINGLE_TX_TYPO_WARN_VND = 100_000_000.0
+
+
+def parse_vn_amount(raw: Any) -> float | None:
+    """Chuẩn hóa số tiền kiểu Việt Nam ('35k', '1,5 triệu', '1.440.000 đ', '675,000') về float VND."""
+    if raw is None or (isinstance(raw, float) and pd.isna(raw)):
+        return None
+    if isinstance(raw, (int, float)):
+        return float(raw)
+
+    s = str(raw).strip().lower()
+    if s in INVALID_TEXT_TOKENS:
+        return None
+
+    # Đơn vị triệu / tr
+    m_tr = re.match(r"^(-?\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr)\b", s)
+    if m_tr:
+        return float(m_tr.group(1).replace(",", ".")) * 1_000_000.0
+
+    # Đơn vị nghìn / k
+    m_k = re.match(r"^(-?\d+(?:[.,]\d+)?)\s*(nghìn|nghin|ngàn|ngan|k)\b", s)
+    if m_k:
+        return float(m_k.group(1).replace(",", ".")) * 1_000.0
+
+    # Bỏ ký hiệu tiền tệ & khoảng trắng
+    cleaned = re.sub(r"(vnd|vnđ|đ|d|\s)", "", s)
+    if not cleaned or not re.search(r"\d", cleaned):
+        return None
+
+    # Phân biệt dấu phân cách hàng nghìn (. hoặc ,) với dấu thập phân
+    if re.match(r"^-?\d{1,3}(\.\d{3})+$", cleaned):
+        cleaned = cleaned.replace(".", "")
+    elif re.match(r"^-?\d{1,3}(,\d{3})+$", cleaned):
+        cleaned = cleaned.replace(",", "")
+    elif "." in cleaned and "," in cleaned:
+        if cleaned.rfind(",") > cleaned.rfind("."):
+            cleaned = cleaned.replace(".", "").replace(",", ".")
+        else:
+            cleaned = cleaned.replace(",", "")
+    else:
+        cleaned = cleaned.replace(",", ".")
+
+    try:
+        return float(cleaned)
+    except ValueError:
+        return None
+
+
+def parse_clean_date(raw: Any) -> str | None:
+    """Chuẩn hóa ngày (hỗ trợ YYYY-MM-DD và DD/MM/YYYY) và chặn năm vô lý (< 2020 hoặc > hiện tại + 2)."""
+    if raw is None or (isinstance(raw, float) and pd.isna(raw)):
+        return None
+    s = str(raw).strip()
+    if s.lower() in INVALID_TEXT_TOKENS:
+        return None
+
+    dt = pd.NaT
+    if re.match(r"^\d{1,2}/\d{1,2}/\d{4}", s):
+        dt = pd.to_datetime(s, dayfirst=True, errors="coerce")
+    else:
+        dt = pd.to_datetime(s, errors="coerce")
+
+    if pd.isna(dt):
+        return None
+    max_year = datetime.now().year + 2
+    if dt.year < 2020 or dt.year > max_year:
+        return None
+    return dt.strftime("%Y-%m-%d")
 
 
 def classify_transaction_group(description: str, amount: float = 0.0, raw_category: str = "") -> Tuple[str, str]:
-    """Tầng 1 – Tự động phân loại giao dịch thu-chi vào 4 nhóm chuẩn của đề tài:
-    1. Doanh thu
-    2. Giá vốn (COGS)
-    3. Chi cố định
-    4. Chi phát sinh
-
-    Returns:
-        (flow_group, normalized_category)
+    """Tầng 1 – Tự động phân loại giao dịch thu-chi vào 4 nhóm chuẩn:
+    1. Doanh thu | 2. Giá vốn (COGS) | 3. Chi cố định | 4. Chi phát sinh
     """
     text = f"{raw_category} {description}".lower().strip()
 
-    # 1) Doanh thu
-    rev_kw = ["doanh thu", "bán hàng", "ban hang", "thu tiền", "thu tien", "order", "sale", "pos", "coffee", "milk_tea", "trà sữa", "cà phê ly"]
-    if raw_category.lower() in {"revenue", "sale", "sales", "doanh thu"} or (amount > 0 and any(k in text for k in rev_kw) and not any(x in text for x in ["nhập", "nhap", "mua", "purchase", "beans", "hạt"])):
+    rev_kw = ["doanh thu", "bán hàng", "ban hang", "bán ", "ban ", "thu tiền", "thu tien", "order", "sale", "pos", "coffee", "milk_tea", "trà sữa", "cà phê sữa"]
+    if raw_category.lower() in {"revenue", "sale", "sales", "doanh thu"} or (
+        amount > 0
+        and any(k in text for k in rev_kw)
+        and not any(x in text for x in ["nhập", "nhap", "mua", "purchase", "beans", "hạt"])
+    ):
         return "Doanh thu", "revenue"
 
-    # 2) Chi cố định
     fixed_kw = ["mặt bằng", "mat bang", "thuê nhà", "thue nha", "rent", "điện", "dien", "nước", "nuoc", "utilities", "internet", "wifi", "lương", "luong", "wages", "nhân công", "nhan cong", "fixed"]
     if raw_category.lower() == "fixed" or any(k in text for k in fixed_kw):
         return "Chi cố định", "fixed"
 
-    # 3) Giá vốn (COGS)
-    cogs_kw = ["nguyên liệu", "nguyen lieu", "nhập hàng", "nhap hang", "purchase", "cogs", "coffee_beans", "cà phê hạt", "ca phe hat", "sữa", "sua", "milk", "trà", "tra", "đường", "duong", "syrup", "trân châu", "ly", "nắp", "ống hút", "cups", "đá viên", "bao bì"]
+    cogs_kw = ["nguyên liệu", "nguyen lieu", "nhập hàng", "nhap hang", "nhập ", "purchase", "cogs", "coffee_beans", "cà phê hạt", "ca phe hat", "sữa", "sua", "milk", "trà", "tra", "đường", "duong", "syrup", "trân châu", "ly", "nắp", "ống hút", "cups", "đá viên", "bao bì"]
     if raw_category.lower() in {"purchase", "cogs"} or any(k in text for k in cogs_kw):
         return "Giá vốn (COGS)", "purchase"
 
-    # 4) Chi phát sinh
     return "Chi phát sinh", "other"
 
 
@@ -59,21 +125,17 @@ def init_database(force_rebuild: bool = False) -> dict[str, int]:
 
     conn = sqlite3.connect(DB_PATH)
     try:
-        schema_sql = SCHEMA_PATH.read_text(encoding="utf-8")
-        conn.executescript(schema_sql)
-
+        conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
         cur = conn.cursor()
         cur.execute("SELECT COUNT(*) FROM Daily_Sales")
         already_loaded = cur.fetchone()[0] > 0
 
         if not already_loaded:
-            # 1) Daily_Sales
             sales_df = pd.read_csv(DATA_DIR / "sales_synthetic.csv")
             sales_df[["date", "order_id", "product", "quantity", "unit_price_vnd", "revenue_vnd", "source"]].to_sql(
                 "Daily_Sales", conn, if_exists="append", index=False
             )
 
-            # 2) Expense_Logs (kèm tự động gán nhãn flow_group Tầng 1)
             exp_df = pd.read_csv(DATA_DIR / "expenses_synthetic.csv")
             exp_df["flow_group"] = [
                 classify_transaction_group(str(r["item"]), -float(r["amount_vnd"]), str(r["category"]))[0]
@@ -85,7 +147,6 @@ def init_database(force_rebuild: bool = False) -> dict[str, int]:
             ]
             exp_df[exp_cols].to_sql("Expense_Logs", conn, if_exists="append", index=False)
 
-            # 3) Inventory_Items (Danh mục nguyên liệu chuẩn F&B kèm định mức BOM & hạn dùng)
             inv_items = pd.DataFrame([
                 {
                     "item_code": "coffee_beans", "item_name": "Cà phê hạt rang xay", "unit": "kg",
@@ -105,7 +166,6 @@ def init_database(force_rebuild: bool = False) -> dict[str, int]:
             ])
             inv_items.to_sql("Inventory_Items", conn, if_exists="append", index=False)
 
-            # 4) Cashflow_Forecasts
             fc_path = RESULTS_DIR / "forecast_predictions.csv"
             if fc_path.exists():
                 fc_df = pd.read_csv(fc_path).rename(columns={"date": "forecast_date"})
@@ -113,7 +173,6 @@ def init_database(force_rebuild: bool = False) -> dict[str, int]:
                     "Cashflow_Forecasts", conn, if_exists="append", index=False
                 )
 
-            # 5) Risk_Alerts
             anom_path = RESULTS_DIR / "anomaly_predictions.csv"
             if anom_path.exists():
                 an_df = pd.read_csv(anom_path)
@@ -137,7 +196,7 @@ def init_database(force_rebuild: bool = False) -> dict[str, int]:
             conn.commit()
 
         counts = {}
-        for tbl in ["Daily_Sales", "Expense_Logs", "Inventory_Items", "Cashflow_Forecasts", "Risk_Alerts"]:
+        for tbl in sorted(ALLOWED_TABLES):
             cur.execute(f"SELECT COUNT(*) FROM {tbl}")
             counts[tbl] = int(cur.fetchone()[0])
         return counts
@@ -145,10 +204,11 @@ def init_database(force_rebuild: bool = False) -> dict[str, int]:
         conn.close()
 
 
-def ingest_uploaded_transactions(df_raw: pd.DataFrame, auto_retrain: bool = True) -> Tuple[pd.DataFrame, dict]:
-    """Tầng 1 – Tự động phân loại 4 nhóm từ file upload (CSV/Excel), nạp vào CSDL và TỰ ĐỘNG chạy lại Tầng 2 + Tầng 3."""
+def ingest_uploaded_transactions(df_raw: pd.DataFrame, auto_retrain: bool = True) -> Tuple[pd.DataFrame, dict[str, Any]]:
+    """Tầng 1 hoàn chỉnh: Làm sạch (tiền VN, ngày, dòng lỗi) -> Khử trùng lặp 2 lớp -> Phân loại 4 nhóm -> Nạp SQL -> Auto-pipeline."""
     df = df_raw.copy()
-    df.columns = [c.strip().lower().replace(" ", "_") for c in df.columns]
+    total_raw = len(df)
+    df.columns = [re.sub(r"\s+", "_", str(c).strip().lower()) for c in df.columns]
 
     date_col = next((c for c in df.columns if "date" in c or "ngay" in c or "ngày" in c), None)
     desc_col = next((c for c in df.columns if any(k in c for k in ["desc", "item", "mô_tả", "mo_ta", "nội_dung", "noi_dung", "product", "món"])), None)
@@ -157,54 +217,130 @@ def ingest_uploaded_transactions(df_raw: pd.DataFrame, auto_retrain: bool = True
     qty_col = next((c for c in df.columns if "qty" in c or "quantity" in c or "số_lượng" in c or "so_luong" in c), None)
 
     if not (date_col and desc_col and amt_col):
-        raise ValueError("File cần tối thiểu 3 cột: ngày (date), nội dung/mặt hàng (item/description), và số tiền (amount).")
+        raise ValueError("File cần tối thiểu 3 cột: ngày (date), nội dung/mặt hàng (description/item), và số tiền (amount).")
 
-    df["date_clean"] = pd.to_datetime(df[date_col], errors="coerce").dt.strftime("%Y-%m-%d")
-    df["amount_clean"] = pd.to_numeric(df[amt_col].astype(str).str.replace(r"[^\d.-]", "", regex=True), errors="coerce").fillna(0.0)
-    df["qty_clean"] = pd.to_numeric(df[qty_col], errors="coerce").fillna(1.0) if qty_col else 1.0
-    df = df.dropna(subset=["date_clean"])
+    # Bước 1: Làm sạch từng dòng & loại dữ liệu rác
+    clean_rows = []
+    invalid_dropped = 0
+    typo_warnings = []
 
-    groups, norm_cats = [], []
     for _, r in df.iterrows():
-        raw_c = str(r[cat_col]) if cat_col and pd.notna(r[cat_col]) else ""
-        fg, nc = classify_transaction_group(str(r[desc_col]), float(r["amount_clean"]), raw_c)
-        groups.append(fg)
-        norm_cats.append(nc)
+        d_clean = parse_clean_date(r[date_col])
+        desc_raw = "" if pd.isna(r[desc_col]) else re.sub(r"\s+", " ", str(r[desc_col]).strip())
+        amt_val = parse_vn_amount(r[amt_col])
+        qty_val = parse_vn_amount(r[qty_col]) if qty_col else 1.0
+        raw_c = "" if (not cat_col or pd.isna(r[cat_col])) else str(r[cat_col]).strip()
 
-    df["flow_group"] = groups
-    df["norm_category"] = norm_cats
+        if (
+            d_clean is None
+            or desc_raw.lower() in INVALID_TEXT_TOKENS
+            or amt_val is None
+            or amt_val <= 0
+            or qty_val is None
+            or qty_val <= 0
+        ):
+            invalid_dropped += 1
+            continue
 
-    # Nạp vào SQLite microfin.db
+        if amt_val > SINGLE_TX_TYPO_WARN_VND:
+            typo_warnings.append(f"{d_clean} | {desc_raw}: {amt_val:,.0f} đ (vượt ngưỡng 100 triệu/giao dịch)")
+
+        fg, nc = classify_transaction_group(desc_raw, amt_val, raw_c)
+        clean_rows.append({
+            "date_clean": d_clean,
+            "desc_clean": desc_raw,
+            "desc_key": desc_raw.lower(),
+            "qty_clean": float(qty_val),
+            "amount_clean": float(amt_val),
+            "flow_group": fg,
+            "norm_category": nc,
+        })
+
+    clean_df = pd.DataFrame(clean_rows)
+    if len(clean_df) == 0:
+        empty_prev = pd.DataFrame(columns=["Ngày", "Nội dung / Mặt hàng", "Số lượng", "Số tiền (VND)", "Phân loại tự động", "Trạng thái"])
+        return empty_prev, {
+            "total_raw": total_raw, "invalid_dropped": invalid_dropped,
+            "duplicates_dropped": 0, "typo_warnings": typo_warnings,
+            "inserted_sales": 0, "inserted_expenses": 0,
+        }
+
+    # Bước 2: Khử trùng lặp lớp 1 (ngay trong file upload)
+    before_file_dedup = len(clean_df)
+    clean_df = clean_df.drop_duplicates(subset=["date_clean", "desc_key", "qty_clean", "amount_clean"]).reset_index(drop=True)
+    file_dups = before_file_dedup - len(clean_df)
+
+    # Bước 3: Khử trùng lặp lớp 2 (đối chiếu với dữ liệu đã lưu trong microfin.db) & Nạp SQL
     init_database(force_rebuild=False)
     conn = sqlite3.connect(DB_PATH)
-    inserted_sales, inserted_exp = 0, 0
+    inserted_sales, inserted_exp, db_dups = 0, 0, 0
+    statuses = []
+    ts_tag = datetime.now().strftime("%H%M%S")
     try:
         cur = conn.cursor()
-        for idx, r in df.iterrows():
-            amt = abs(float(r["amount_clean"]))
-            qty = max(1.0, float(r["qty_clean"]))
+        for idx, r in clean_df.iterrows():
+            amt = float(r["amount_clean"])
+            qty = float(r["qty_clean"])
             unit_p = amt / qty
-            desc = str(r[desc_col])
+            desc = str(r["desc_clean"])
+            d_str = str(r["date_clean"])
+
             if r["flow_group"] == "Doanh thu":
+                exists = cur.execute(
+                    "SELECT 1 FROM Daily_Sales WHERE date = ? AND LOWER(TRIM(product)) = ? AND ABS(revenue_vnd - ?) < 1.0 LIMIT 1",
+                    (d_str, r["desc_key"], amt),
+                ).fetchone()
+                if exists:
+                    db_dups += 1
+                    statuses.append("Bỏ qua (đã tồn tại)")
+                    continue
                 cur.execute(
                     "INSERT INTO Daily_Sales (date, order_id, product, quantity, unit_price_vnd, revenue_vnd, source) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (r["date_clean"], f"UP_S{idx:04d}", desc, int(round(qty)), unit_p, amt, "uploaded"),
+                    (d_str, f"UP_S{ts_tag}_{idx:03d}", desc, max(1, int(round(qty))), unit_p, amt, "uploaded"),
                 )
                 inserted_sales += 1
+                statuses.append("Đã nạp (Daily_Sales)")
             else:
+                exists = cur.execute(
+                    "SELECT 1 FROM Expense_Logs WHERE date = ? AND LOWER(TRIM(item)) = ? AND ABS(amount_vnd - ?) < 1.0 LIMIT 1",
+                    (d_str, r["desc_key"], amt),
+                ).fetchone()
+                if exists:
+                    db_dups += 1
+                    statuses.append("Bỏ qua (đã tồn tại)")
+                    continue
                 cur.execute(
                     "INSERT INTO Expense_Logs (date, receipt_id, category, flow_group, item, quantity, unit_cost_vnd, amount_vnd, is_anomaly, price_event, waste_event, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?)",
-                    (r["date_clean"], f"UP_E{idx:04d}", r["norm_category"], r["flow_group"], desc, qty, unit_p, amt, "uploaded"),
+                    (d_str, f"UP_E{ts_tag}_{idx:03d}", r["norm_category"], r["flow_group"], desc, qty, unit_p, amt, "uploaded"),
                 )
                 inserted_exp += 1
+                statuses.append("Đã nạp (Expense_Logs)")
         conn.commit()
     finally:
         conn.close()
 
-    preview = df[[date_col, desc_col, "qty_clean", "amount_clean", "flow_group"]].rename(
-        columns={date_col: "Ngày", desc_col: "Nội dung / Mặt hàng", "qty_clean": "Số lượng", "amount_clean": "Số tiền (VND)", "flow_group": "Phân loại tự động (Tầng 1)"}
+    clean_df["status"] = statuses
+    preview = clean_df[["date_clean", "desc_clean", "qty_clean", "amount_clean", "flow_group", "status"]].rename(
+        columns={
+            "date_clean": "Ngày",
+            "desc_clean": "Nội dung / Mặt hàng",
+            "qty_clean": "Số lượng",
+            "amount_clean": "Số tiền (VND)",
+            "flow_group": "Phân loại tự động",
+            "status": "Trạng thái",
+        }
     )
-    stats = {"inserted_sales": inserted_sales, "inserted_expenses": inserted_exp}
+
+    stats: dict[str, Any] = {
+        "total_raw": total_raw,
+        "invalid_dropped": invalid_dropped,
+        "duplicates_dropped": file_dups + db_dups,
+        "file_duplicates": file_dups,
+        "db_duplicates": db_dups,
+        "typo_warnings": typo_warnings,
+        "inserted_sales": inserted_sales,
+        "inserted_expenses": inserted_exp,
+    }
     if auto_retrain and (inserted_sales + inserted_exp) > 0:
         from auto_pipeline import run_auto_retrain_and_scan
         stats["auto_pipeline"] = run_auto_retrain_and_scan(DB_PATH)
