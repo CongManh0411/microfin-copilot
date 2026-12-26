@@ -1,0 +1,17 @@
+{
+  "PREREGISTRATION_V10.md": "399be90f005ab996d592b9cded05425179d73dc89a0c08ca99a7a99fc8f5c897",
+  "requirements_pinned.txt": "a890771df822314dd3aa55c8f46a952e1681ecb9e681322331bdbcd3eece5279",
+  "src/data_pipeline/generate_v9_benchmark.py": "99d165d8608cdb872ab1a4805488b5dac98feb21c39880961ac4b34110a61aaa",
+  "src/v9_engine/__init__.py": "8e182cc8f31d052022d5f154112ad7fd914aa9ac0aaa25e9a4ba53e0cdbb87a6",
+  "src/v9_engine/baselines.py": "ebffcf694ea1261d5367932405fe4f2fee392d588b03c365c67b6c29c7226168",
+  "src/v9_engine/data_loader.py": "bc1e2583fd8664e03500683fcb435e83ebfd9dc239ce296a45b300f35244e4ca",
+  "src/v9_engine/ledger_70d.py": "e25ac8105f72b3e2122f69f69a10fa5e02222f1a7675b4ea89dfb4d26dcd1d8d",
+  "src/v9_engine/milp_solver.py": "3d44fd5b9d57e28f4d4b64fc0cb779232f83172104054c713e62d23c01c4973f",
+  "src/v9_engine/oracle_70d.py": "45df2d2c54b0c58b54d792f49f7e5495457c8a90049491109466a2f763b27f74",
+  "src/v9_engine/run_step2_v10_dev_tune.py": "a3651e7b2425af4b010fda64faadf8db23d75d0bc30c9db5b92d53576a062733",
+  "src/v9_engine/run_step4a_verify_and_tune.py": "7162e351dd32346e641948fa579c86cb0b73356e3a146489b6a219927eaa7f2c",
+  "src/v9_engine/run_step4bc_dev_val.py": "9c9aa72c9bf0bf918df6d717d0e6b752e32ffd8c4fcd6f70f5347bc2cf38b0a6",
+  "src/v9_engine/run_step5_holdout_and_traces.py": "f1a047c4e08a086e68ee35798f65ee49e12d4a94c8a2aa9d2f72731c16771535",
+  "src/v9_engine/stats_v9.py": "0d5474538d0ccc024465885673a5c5ce0008bf333b8d45a4391a2a20dc38b4dd",
+  "src/v9_engine/verify_step1_determinism.py": "c38543043b6fe946182a888ca4099e806f1cc39e8ff8b77b189a0e11b889febc"
+}

@@ -1,0 +1,11 @@
+# Exact pinned environment for MicroFin V9.1 / V10 deterministic reproducibility
+# Python == 3.13.15 (Windows x86_64) | HiGHS backend bundled with scipy==1.18.1
+numpy==2.5.3
+scipy==1.18.1
+pandas==3.0.6
+scikit-learn==1.9.1
+matplotlib==3.11.2
+seaborn==0.13.2
+joblib==1.6.0
+openpyxl==3.1.5
+PyYAML==6.0.3

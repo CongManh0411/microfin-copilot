@@ -1,0 +1,10 @@
+{
+  "all_exact_match": true,
+  "n_pairs_tested": 10,
+  "max_dnw_diff_vnd": 0.0,
+  "max_mip_gap_pct_overall": 0.095942,
+  "total_milp_calls_r1": 470,
+  "total_optimal_calls_r1": 470,
+  "total_non_optimal_calls_r1": 0,
+  "total_node_limit_hits_r1": 0
+}
